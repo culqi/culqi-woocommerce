@@ -28,6 +28,18 @@ jQuery(document).ready(function($) {
     });
     //
     window.addEventListener('message', function(event) {
+        const configIframe = document.querySelector(".iframe-container iframe");
+        if (!configIframe || !configIframe.contentWindow || !configIframe.dataset.allowedOrigin) {
+            return;
+        }
+        if (event.origin !== new URL(configIframe.dataset.allowedOrigin).origin ||
+            event.source !== configIframe.contentWindow) {
+            return;
+        }
+        if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
+            return;
+        }
+
         if (event.data.action === 'checkPluginSession') {
             jQuery(document).ready(function($) {
                 $.ajax({
@@ -52,6 +64,9 @@ jQuery(document).ready(function($) {
         if (event.data.action === 'saveConfig') {
 
             const data = event.data.data;
+            if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                return;
+            }
             $.ajax({
                 url: culqiGatewayAjax.ajax_url,
                 type: 'POST',
