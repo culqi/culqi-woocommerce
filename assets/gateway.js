@@ -11,6 +11,8 @@
  * @package Culqi
  */
 
+const CULQI_MODAL_ID = 'order-created-modal';
+
 /**
  * Crea el modal #order-created-modal dinámicamente si no existe en el DOM.
  * Acts as fallback para themes (ej: Woodmart/WPBakery) que no ejecutan
@@ -21,11 +23,11 @@
  * @param {string} iframeSrc URL inicial del iframe (default "#")
  */
 window.culqiEnsureModal = function culqiEnsureModal(iframeSrc) {
-    if (document.getElementById('order-created-modal')) {
+    if (document.getElementById(CULQI_MODAL_ID)) {
         return;
     }
     var modal = document.createElement('div');
-    modal.id = 'order-created-modal';
+    modal.id = CULQI_MODAL_ID;
     modal.style.cssText = [
         'position:fixed',
         'top:0',
@@ -66,8 +68,8 @@ jQuery(function ($) {
                     if (response.show_modal) {
                         // Fallback: crear modal dinámicamente si no existe (theme conflict)
                         culqiEnsureModal('#');
-                        $('#order-created-modal iframe').attr('src', response.redirect);
-                        $('#order-created-modal').fadeIn();
+                        $('#' + CULQI_MODAL_ID + ' iframe').attr('src', response.redirect);
+                        $('#' + CULQI_MODAL_ID).fadeIn();
                         $('body').addClass('no-scroll');
                     } else {
                         window.location.href = response.redirect;
@@ -186,12 +188,38 @@ function culqiResetBlockCheckout() {
 window.addEventListener(
     'message',
     function (event) {
+        const modal = document.getElementById(CULQI_MODAL_ID);
+        const iframe = modal ? modal.querySelector('iframe') : null;
+
+        if (
+            !iframe ||
+            event.source !== iframe.contentWindow ||
+            !event.data ||
+            typeof event.data !== 'object' ||
+            Array.isArray(event.data)
+        ) {
+            return;
+        }
+
+        try {
+            const iframeUrl = new URL(iframe.getAttribute('src'));
+            if (iframeUrl.protocol !== 'https:' || event.origin !== iframeUrl.origin) {
+                return;
+            }
+        } catch (error) {
+            return;
+        }
+
         if (event.data.object === 'appCulqiStoreLoaded') {
             jQuery('.woocommerce-loader').removeClass('flex');
         }
 
-        if (event.data.redirectUrl) {
-            window.redirectUrl = event.data.redirectUrl;
+        if (Object.prototype.hasOwnProperty.call(event.data, 'redirectUrl')) {
+            const redirectUrl = culqiValidateRedirectUrl(event.data.redirectUrl);
+            delete window.redirectUrl;
+            if (redirectUrl) {
+                window.redirectUrl = redirectUrl;
+            }
         }
 
         if (event.data.operationType === 'processing') {
@@ -201,10 +229,7 @@ window.addEventListener(
         }
 
         if (event.data.action === 'closeModal') {
-            const modal = document.getElementById('order-created-modal');
-            if (modal) {
-                jQuery(modal).fadeOut();
-            }
+            jQuery(modal).fadeOut();
             jQuery('body').removeClass('no-scroll');
             jQuery('.woocommerce-loader').removeClass('flex');
             if (window.redirectUrl) {
@@ -219,10 +244,33 @@ window.addEventListener(
     false
 );
 
+function culqiValidateRedirectUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) {
+        return null;
+    }
+
+    try {
+        const url = new URL(value, window.location.href);
+        if (
+            (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+            url.origin !== window.location.origin ||
+            url.username ||
+            url.password
+        ) {
+            return null;
+        }
+        return url.href;
+    } catch (error) {
+        return null;
+    }
+}
+
 function customRedirect() {
-    const redirectUrl = window.redirectUrl;
+    const redirectUrl = culqiValidateRedirectUrl(window.redirectUrl);
     delete window.redirectUrl;
-    window.location.href = redirectUrl;
+    if (redirectUrl) {
+        window.location.href = redirectUrl;
+    }
 }
 
 function showWooCommerceError(htmlContent) {
