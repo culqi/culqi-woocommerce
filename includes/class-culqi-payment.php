@@ -67,10 +67,19 @@ class WC_Gateway_Culqi extends WC_Payment_Gateway
 
     public function process_payment($order_id)
     {
+        $order = wc_get_order($order_id);
+        if (!$order) {
+            $this->logger->error($this->logger_module, 'Order not found when starting payment process', [
+                'order_id' => $order_id,
+            ]);
+            wc_add_notice(__('No se pudo encontrar el pedido.', 'culqi'), 'error');
+            return;
+        }
+
         $this->logger->info($this->logger_module, 'Starting payment process', [
             'order_id' => $order_id,
-            'amount' => wc_get_order($order_id)->get_total(),
-            'currency' => wc_get_order($order_id)->get_currency()
+            'amount' => $order->get_total(),
+            'currency' => $order->get_currency()
         ]);
         $token = culqi_generate_token();
         if (empty($token)) {
@@ -80,7 +89,6 @@ class WC_Gateway_Culqi extends WC_Payment_Gateway
             wc_add_notice(__('No se pudo generar el token de pago. Vuelve a guardar la configuración de Culqi.', 'culqi'), 'error');
             return;
         }
-        $order = wc_get_order($order_id);
         $items = $order->get_items('line_item');
         $products = null;
 
@@ -198,24 +206,28 @@ class WC_Gateway_Culqi extends WC_Payment_Gateway
         ));
 
         if (is_wp_error($response)) {
-            $this->logger->error($this->logger_module, 'Error ' . $response);
-            $this->logger->error($this->logger_module, 'Error Body ' . json_decode(wp_remote_retrieve_body($response)));
+            $this->logger->error($this->logger_module, 'Gateway connection error', [
+                'order_id' => $order_id,
+                'code'     => $response->get_error_code(),
+                'message'  => $response->get_error_message(),
+            ]);
             wc_add_notice(__('Payment error: Could not connect to the payment gateway.', 'culqi'), 'error');
             return;
         }
 
 
         $response_body = wp_remote_retrieve_body($response);
-        $result = json_decode($response_body, true);
+        $decoded = json_decode($response_body, true);
+        $result = is_array($decoded) ? $decoded : [];
 
         $this->logger->info($this->logger_module, 'Status: ' . wp_remote_retrieve_response_code( $response ));
         $this->logger->info($this->logger_module, 'Body: ', $result);
 
-        if (isset($result['redirect_url'])) {
+        if (isset($result['redirect_url']) && culqi_is_valid_gateway_url($result['redirect_url'])) {
             $gateway_url = $result['redirect_url'];
             $gateway_url = add_query_arg('shop_name', urlencode(get_bloginfo('name')), $gateway_url);
         } else {
-            $this->logger->warning($this->logger_module, 'Invalid gateway response - no redirect_url', [
+            $this->logger->warning($this->logger_module, 'Invalid gateway response - missing or untrusted redirect_url', [
                 'order_id' => $order_id
             ]);
             wc_add_notice(__('Payment error: Invalid response from payment gateway.', 'culqi'), 'error');
@@ -420,22 +432,31 @@ class WC_Gateway_Culqi extends WC_Payment_Gateway
     }
 
     private function formatGatewayUrl(string $url): string {
-        return $url . '&culqiPluginVersion=' . PLUGIN_VERSION . '&culqiClientVersion=' . WC()->version;
+        return add_query_arg(
+            [
+                'culqiPluginVersion' => rawurlencode(PLUGIN_VERSION),
+                'culqiClientVersion' => rawurlencode((string) WC()->version),
+            ],
+            $url
+        );
     }
 
     private function obtener_ip_real(): string
     {
-        $ip = '';
-
-        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $forwarded = sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR']));
-            $ip = explode(',', $forwarded)[0] ?? '';
-        } elseif (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = sanitize_text_field(wp_unslash($_SERVER['HTTP_CLIENT_IP']));
-        } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-            $ip = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']));
+        if (class_exists('WC_Geolocation')) {
+            $wc_ip = WC_Geolocation::get_ip_address();
+            if (is_string($wc_ip) && filter_var($wc_ip, FILTER_VALIDATE_IP)) {
+                return $wc_ip;
+            }
         }
 
-        return $ip ?: 'unknown';
+        if (!empty($_SERVER['REMOTE_ADDR'])) {
+            $remote_ip = trim(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])));
+            if (filter_var($remote_ip, FILTER_VALIDATE_IP)) {
+                return $remote_ip;
+            }
+        }
+
+        return 'unknown';
     }
 }

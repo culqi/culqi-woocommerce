@@ -4,7 +4,7 @@ Tags: culqi, checkout, payment method, woocommerce, peru
 Donate link: https://culqi.com/
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 4.1.1
+Stable tag: 4.1.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -89,6 +89,14 @@ Yes. These require purchase orders, which are generated automatically. You must 
 5. Webhook configuration
 
 == Changelog ==
+
+= 4.1.2 =
+* Hardened postMessage origin, source, and redirect URL validation in admin and checkout
+* Enforced strict HTTPS and allowed Culqi domain validation for gateway and iframe URLs
+* Secured Block Checkout payment URL retrieval using Store API payment_details and order_key verification
+* Scoped admin scripts to Culqi/WooCommerce settings pages with dedicated nonces per action and config key validation
+* Added payment method and status transition guards in the order update webhook
+* Masked PII and sensitive URL query parameters in debug logs and fixed error handling edge cases
 
 = 4.1.1 =
 * Store name is now displayed in the checkout
