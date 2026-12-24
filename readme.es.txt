@@ -4,7 +4,7 @@ Tags: culqi, checkout, payment method, Perú, woocommerce
 Donate link: https://culqi.com/
 Requires at least: 5.0
 Tested up to: 6.9
-Stable tag: 4.1.1
+Stable tag: 4.1.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -98,6 +98,14 @@ Sí, para trabajar con estas opciones de pago se requiere de ordenes de compra, 
 
 
 == Changelog ==
+
+= 4.1.2 =
+* Se refuerza la validación de origen, fuente y URLs de redirección en postMessage de admin y checkout
+* Se valida que las URLs del gateway/iframe usen HTTPS y pertenezcan a los dominios permitidos de Culqi
+* Se protege la obtención de la URL de pago en Block Checkout mediante payment_details de Store API y validación de order_key
+* Se limita la carga de scripts de admin a las páginas de Culqi/WooCommerce con nonces dedicados por acción y validación de claves
+* Se valida el método de pago y las transiciones de estado en el webhook de actualización de pedidos
+* Se enmascaran datos sensibles (PII y tokens en URL) en los logs y se corrigen errores en el manejo de fallos de red
 
 = 4.1.1 =
 * Ahora se muestra el nombre de la tienda en el checkout

@@ -1,3 +1,14 @@
+2026-12-24 - version 4.1.2
+Security: Validate postMessage origin, source, and redirect URLs in admin and checkout scripts
+Security: Restrict gateway/iframe URLs to allowed domains derived from plugin constants
+Security: Require order_key verification on /culqi-api/get-payment-url/ and pass payment URL via Store API payment_details in Block Checkout
+Security: Render dynamic checkout modal using safe DOM APIs instead of innerHTML
+Security: Scope admin scripts to WooCommerce/Culqi pages with dedicated nonces per AJAX action and validate RSA/public key inputs
+Security: Validate payment method and order status transitions in webhook handler
+Security: Mask PII and sensitive URL query tokens in Culqi_Logger
+Fix: Prevent fatal errors on WP_Error responses, malformed webhook payloads, or missing orders
+Fix: Properly encode query parameters in config and gateway URLs
+
 2026-10-30 - version 4.1.1
 Feature: Show the store name in the checkout
 Feature: Add success_url to the payment payload so customers return to the order received page

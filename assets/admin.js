@@ -15,7 +15,7 @@ jQuery(document).ready(function($) {
                 data: {
                     action: 'culqi_gateway_toggle',
                     enabled: isEnabled,
-                    nonce: culqiGatewayAjax.nonce,
+                    nonce: culqiGatewayAjax.toggle_nonce,
                 },
                 success: function(response) {
                 },
@@ -26,14 +26,30 @@ jQuery(document).ready(function($) {
         }, 500)
 
     });
-    //
+
+    function getAllowedConfigOrigin(configIframe) {
+        const rawOrigin =
+            (typeof culqiGatewayAjax !== 'undefined' && culqiGatewayAjax.allowed_origin) ||
+            (configIframe && configIframe.dataset ? configIframe.dataset.allowedOrigin : '');
+
+        if (!rawOrigin) {
+            return null;
+        }
+
+        try {
+            return new URL(rawOrigin).origin;
+        } catch (error) {
+            return null;
+        }
+    }
+
     window.addEventListener('message', function(event) {
         const configIframe = document.querySelector(".iframe-container iframe");
-        if (!configIframe || !configIframe.contentWindow || !configIframe.dataset.allowedOrigin) {
+        const allowedOrigin = getAllowedConfigOrigin(configIframe);
+        if (!configIframe || !configIframe.contentWindow || !allowedOrigin) {
             return;
         }
-        if (event.origin !== new URL(configIframe.dataset.allowedOrigin).origin ||
-            event.source !== configIframe.contentWindow) {
+        if (event.origin !== allowedOrigin || event.source !== configIframe.contentWindow) {
             return;
         }
         if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
@@ -41,28 +57,25 @@ jQuery(document).ready(function($) {
         }
 
         if (event.data.action === 'checkPluginSession') {
-            jQuery(document).ready(function($) {
-                $.ajax({
-                    url: ajaxurl,
-                    type: 'POST',
-                    data: {
-                        action: 'check_admin_session',
-                        _wpnonce: wpApiSettings.nonce // Security
-                    },
-                    success: function(response) {
-                        if (!response.success || !response.data.active) {
-                            location.reload();
-                        }
-                    },
-                    error: function() {
-                        console.error('Session check failed');
+            $.ajax({
+                url: culqiGatewayAjax.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'culqi_check_admin_session',
+                    nonce: culqiGatewayAjax.session_nonce,
+                },
+                success: function(response) {
+                    if (!response.success || !response.data.active) {
                         location.reload();
                     }
-                });
+                },
+                error: function() {
+                    console.error('Session check failed');
+                    location.reload();
+                }
             });
         }
         if (event.data.action === 'saveConfig') {
-
             const data = event.data.data;
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 return;
@@ -77,7 +90,7 @@ jQuery(document).ready(function($) {
                     rsa_pk_culqi: data.rsaPkCulqi,
                     rsa_sk_plugin: data.rsaSkPlugin,
                     payment_methods: data.paymentMethods,
-                    nonce: culqiGatewayAjax.nonce,
+                    nonce: culqiGatewayAjax.save_config_nonce,
                 },
                 success: function(response) {
                 },
@@ -86,22 +99,27 @@ jQuery(document).ready(function($) {
                 }
             });
         }
-        //if (event.origin !== 'http://localhost:5173') return;
         if (event.data.action === "reload") {
-            var iframe = document.querySelector(".iframe-container iframe");
             jQuery.ajax({
                 url: culqiGatewayAjax.ajax_url,
                 type: "POST",
                 data: {
                     action: "culqi_get_config_url",
-                    nonce: culqiGatewayAjax.nonce,
+                    nonce: culqiGatewayAjax.config_url_nonce,
                 },
                 success: function (response) {
-                    if (response.success && response.data.url) {
-                        iframe.src = response.data.url;
-                    } else {
-                        location.reload();
+                    if (response.success && response.data && response.data.url) {
+                        try {
+                            const nextUrl = new URL(response.data.url);
+                            if (nextUrl.origin === allowedOrigin) {
+                                configIframe.src = nextUrl.href;
+                                return;
+                            }
+                        } catch (error) {
+                            // Fall through to reload
+                        }
                     }
+                    location.reload();
                 },
                 error: function () {
                     location.reload();

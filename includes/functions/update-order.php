@@ -32,12 +32,12 @@ function culqi_update_order(WP_REST_Request $request) {
 
     $authorization = $request->get_header('authorization');
 
-    if (empty($authorization)) {
-        culqi_log('warning', 'Webhook missing authorization header');
+    if (empty($authorization) || !preg_match('/^Bearer\s+(\S+)$/i', trim($authorization), $matches)) {
+        culqi_log('warning', 'Webhook missing or malformed authorization header');
         return new WP_REST_Response(['message' => 'Error on update order status.'], 400);
     }
 
-    $token = explode(' ', $authorization)[1];
+    $token = $matches[1];
     $is_verified = culqi_verify_jwt_token($token);
 
     if (!$is_verified) {
@@ -45,14 +45,18 @@ function culqi_update_order(WP_REST_Request $request) {
         return new WP_REST_Response(['message' => 'Error on update order status.'], 400);
     }
 
-    if($is_verified) {
-        culqi_log('debug', 'Processing webhook payload', [
-            'raw_body' => $request->get_body(),
-        ]);
+    if ($is_verified) {
         $data = json_decode($request->get_body(), true);
-        $order_id = sanitize_text_field($data['orderId']);
-        $status = sanitize_text_field($data['status']);
-        $transaction_id = sanitize_text_field($data['transactionId']);
+        if (!is_array($data)) {
+            culqi_log('warning', 'Webhook invalid JSON payload');
+            return new WP_REST_Response(['message' => 'Error on update order status.'], 400);
+        }
+
+        culqi_log('debug', 'Processing webhook payload', $data);
+
+        $order_id = sanitize_text_field((string) ($data['orderId'] ?? ''));
+        $status = sanitize_text_field((string) ($data['status'] ?? ''));
+        $transaction_id = sanitize_text_field((string) ($data['transactionId'] ?? ''));
 
         $valid_statuses = ['pending', 'processing', 'completed', 'on-hold', 'cancelled', 'refunded', 'failed'];
         if (!in_array($status, $valid_statuses, true)) {
@@ -63,10 +67,41 @@ function culqi_update_order(WP_REST_Request $request) {
             return new WP_REST_Response(['message' => 'Invalid status.'], 400);
         }
 
-        if (is_numeric($order_id) && $order_id > 0) {
-            $order = wc_get_order($order_id);
+        if (is_numeric($order_id) && (int) $order_id > 0) {
+            $order = wc_get_order((int) $order_id);
 
             if ($order) {
+                if ($order->get_payment_method() !== 'culqi') {
+                    culqi_log('warning', 'Webhook rejected: order does not use Culqi payment method', [
+                        'order_id' => $order_id,
+                        'payment_method' => $order->get_payment_method(),
+                    ]);
+                    return new WP_REST_Response(['message' => 'Error on update order status.'], 400);
+                }
+
+                $current_status = $order->get_status();
+
+                // Evitar degradaciones de estado fuera de orden (p. ej. webhook tardío)
+                if ($current_status === 'refunded' && $status !== 'refunded') {
+                    culqi_log('warning', 'Ignoring status transition from refunded order', [
+                        'order_id' => $order_id,
+                        'current_status' => $current_status,
+                        'requested_status' => $status,
+                    ]);
+                    return new WP_REST_Response(['message' => 'Order status transition ignored.'], 200);
+                }
+
+                if (in_array($current_status, ['processing', 'completed'], true)
+                    && in_array($status, ['pending', 'on-hold', 'failed'], true)
+                ) {
+                    culqi_log('warning', 'Ignoring downgrade transition for paid order', [
+                        'order_id' => $order_id,
+                        'current_status' => $current_status,
+                        'requested_status' => $status,
+                    ]);
+                    return new WP_REST_Response(['message' => 'Order status transition ignored.'], 200);
+                }
+
                 // Idempotencia: evitar reprocesar el mismo pago confirmado
                 if (in_array($status, ['processing', 'completed'], true)
                     && $order->get_transaction_id() === $transaction_id

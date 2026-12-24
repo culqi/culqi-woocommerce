@@ -13,6 +13,34 @@
 
 const CULQI_MODAL_ID = 'order-created-modal';
 
+function culqiGetAllowedGatewayDomains() {
+    const config = window.culqiCheckoutConfig;
+    if (config && Array.isArray(config.allowed_domains) && config.allowed_domains.length > 0) {
+        return config.allowed_domains;
+    }
+    return ['culqi.com'];
+}
+
+function culqiIsValidGatewayUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) {
+        return false;
+    }
+
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'https:' || url.username || url.password) {
+            return false;
+        }
+        const host = url.hostname.toLowerCase();
+        return culqiGetAllowedGatewayDomains().some(function (domain) {
+            const normalized = String(domain || '').toLowerCase();
+            return normalized && (host === normalized || host.endsWith('.' + normalized));
+        });
+    } catch (error) {
+        return false;
+    }
+}
+
 /**
  * Crea el modal #order-created-modal dinámicamente si no existe en el DOM.
  * Acts as fallback para themes (ej: Woodmart/WPBakery) que no ejecutan
@@ -26,7 +54,7 @@ window.culqiEnsureModal = function culqiEnsureModal(iframeSrc) {
     if (document.getElementById(CULQI_MODAL_ID)) {
         return;
     }
-    var modal = document.createElement('div');
+    const modal = document.createElement('div');
     modal.id = CULQI_MODAL_ID;
     modal.style.cssText = [
         'position:fixed',
@@ -40,12 +68,20 @@ window.culqiEnsureModal = function culqiEnsureModal(iframeSrc) {
         'align-items:center',
         'z-index:999999'
     ].join(';');
-    modal.innerHTML = '<div class="modal-content" style="width:90%;height:90%;background:#fff;border-radius:8px;overflow:hidden;">'
-        + '<iframe allowtransparency="true" style="background:transparent;width:100%;height:100%;border:none;border-radius:8px;" src="'
-        + (iframeSrc || '#')
-        + '"></iframe></div>';
+
+    const content = document.createElement('div');
+    content.className = 'modal-content';
+    content.style.cssText = 'width:90%;height:90%;background:#fff;border-radius:8px;overflow:hidden;';
+
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('allowtransparency', 'true');
+    iframe.style.cssText = 'background:transparent;width:100%;height:100%;border:none;border-radius:8px;';
+    iframe.src = culqiIsValidGatewayUrl(iframeSrc) ? iframeSrc : '#';
+
+    content.appendChild(iframe);
+    modal.appendChild(content);
     document.body.appendChild(modal);
-}
+};
 
 jQuery(function ($) {
     $('form.checkout').on('checkout_place_order', function (e) {
@@ -66,13 +102,27 @@ jQuery(function ($) {
             success: function (response) {
                 if (response.result === 'success') {
                     if (response.show_modal) {
+                        if (!culqiIsValidGatewayUrl(response.redirect)) {
+                            showWooCommerceError('Invalid payment gateway URL.');
+                            $('.woocommerce-loader').fadeOut();
+                            $('.woocommerce-loader').removeClass('flex');
+                            jQuery('#place_order').attr('disabled', false);
+                            return;
+                        }
                         // Fallback: crear modal dinámicamente si no existe (theme conflict)
                         culqiEnsureModal('#');
                         $('#' + CULQI_MODAL_ID + ' iframe').attr('src', response.redirect);
                         $('#' + CULQI_MODAL_ID).fadeIn();
                         $('body').addClass('no-scroll');
                     } else {
-                        window.location.href = response.redirect;
+                        const safeRedirect =
+                            culqiValidateRedirectUrl(response.redirect) ||
+                            (culqiIsValidGatewayUrl(response.redirect) ? response.redirect : null);
+                        if (safeRedirect) {
+                            window.location.href = safeRedirect;
+                        } else {
+                            showWooCommerceError('Invalid redirect URL.');
+                        }
                     }
                     jQuery('#place_order').attr('disabled', false);
                 } else {
@@ -202,7 +252,11 @@ window.addEventListener(
         }
 
         try {
-            const iframeUrl = new URL(iframe.getAttribute('src'));
+            const iframeSrc = iframe.getAttribute('src');
+            if (!culqiIsValidGatewayUrl(iframeSrc)) {
+                return;
+            }
+            const iframeUrl = new URL(iframeSrc);
             if (iframeUrl.protocol !== 'https:' || event.origin !== iframeUrl.origin) {
                 return;
             }

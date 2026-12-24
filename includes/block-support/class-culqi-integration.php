@@ -111,12 +111,13 @@ final class Culqi_Integration extends AbstractPaymentMethodType {
         }
 
         return [
-            'title'       => $this->get_setting( 'title', 'Culqi' ),
-            'description' => $this->get_setting( 'description', '' ),
-            'logo_url'    => PLUGIN_CULQI_URL . 'assets/images/culqi-logo.svg',
-            'icons'       => $icons,
-            'supports'    => $this->get_supported_features(),
-            'ajax_url'    => rest_url( 'culqi-api/get-payment-url/' ),
+            'title'           => $this->get_setting( 'title', 'Culqi' ),
+            'description'     => $this->get_setting( 'description', '' ),
+            'logo_url'        => PLUGIN_CULQI_URL . 'assets/images/culqi-logo.svg',
+            'icons'           => $icons,
+            'supports'        => $this->get_supported_features(),
+            'ajax_url'        => rest_url( 'culqi-api/get-payment-url/' ),
+            'allowed_domains' => culqi_get_allowed_gateway_domains(),
         ];
     }
 }

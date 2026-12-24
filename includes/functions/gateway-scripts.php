@@ -14,5 +14,12 @@ function culqi_payment_enqueue_scripts() {
             PLUGIN_VERSION,
             true
         );
+        wp_localize_script(
+            'culqi-script',
+            'culqiCheckoutConfig',
+            [
+                'allowed_domains' => culqi_get_allowed_gateway_domains(),
+            ]
+        );
     }
 }

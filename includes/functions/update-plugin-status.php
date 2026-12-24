@@ -4,12 +4,27 @@ if (!defined('ABSPATH')) {
 }
 add_action('admin_enqueue_scripts', 'culqi_gateway_admin_scripts');
 
-function culqi_gateway_admin_scripts() {
+function culqi_gateway_admin_scripts($hook = '') {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    $allowed_hooks = ['woocommerce_page_culqi-settings', 'woocommerce_page_wc-settings'];
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    $current_page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+    if (!in_array($hook, $allowed_hooks, true) && !in_array($current_page, ['culqi-settings', 'wc-settings'], true)) {
+        return;
+    }
+
     wp_enqueue_script('culqi-script', plugin_dir_url(__FILE__) . '../../assets/admin.js', ['jquery'], PLUGIN_VERSION, true);
 
     wp_localize_script('culqi-script', 'culqiGatewayAjax', [
-        'ajax_url' => admin_url('admin-ajax.php'),
-        'nonce' => wp_create_nonce('culqi_gateway_toggle'),
+        'ajax_url'          => admin_url('admin-ajax.php'),
+        'allowed_origin'    => CULQI_CONFIG_URL,
+        'toggle_nonce'      => wp_create_nonce('culqi_gateway_toggle'),
+        'save_config_nonce' => wp_create_nonce('culqi_save_config'),
+        'config_url_nonce'  => wp_create_nonce('culqi_get_config_url'),
+        'session_nonce'     => wp_create_nonce('culqi_check_admin_session'),
     ]);
 }
 
