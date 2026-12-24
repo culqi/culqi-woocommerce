@@ -37,7 +37,8 @@
                 const normalized = String(domain || '').toLowerCase();
                 return normalized && (host === normalized || host.endsWith('.' + normalized));
             });
-        } catch (e) {
+        } catch (error) {
+            console.warn('[Culqi Block] URL de pasarela inválida:', error);
             return false;
         }
     }
@@ -68,7 +69,8 @@
             if (store && typeof store.getOrderKey === 'function') {
                 return store.getOrderKey() || '';
             }
-        } catch (e) {
+        } catch (error) {
+            console.warn('[Culqi Block] No se pudo obtener orderKey del store:', error);
             return '';
         }
         return '';
