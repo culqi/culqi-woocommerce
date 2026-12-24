@@ -11,11 +11,11 @@ Developer URI: https://culqi.com/
 License: GPLv2 or later
 Text Domain: culqi
 Requires at least: 5.0
-Tested up to: 7.0
+Tested up to: 7.2
 Stable tag: 4.1.2
-Requires PHP: 7.4
+Requires PHP: 8.0
 WC requires at least: 2.6.11
-WC tested up to: 9.0.0
+WC tested up to: 11.4.1
 */
 
 if (!defined('ABSPATH')) {

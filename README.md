@@ -6,7 +6,7 @@ Nuestro plugin integra por tí nuestro Checkout v4 y nuestra librería JS 3DS, c
 
 ## Requisitos
 
-- PHP 7.0+
+- PHP 8.0+
 - WooCommerce 7.0+
 - Wordpress 6.1+
 - [Credenciales de Culqi](https://www.culqi.com)
@@ -45,7 +45,7 @@ Si prefieres usar el código fuente en lugar de descargar un ZIP pre-compilado, 
 **Requisitos:**
 
 - [Composer](https://getcomposer.org/) instalado en tu computadora
-- PHP 7.4 o superior
+- PHP 8.0 o superior
 
 **Pasos:**
 
