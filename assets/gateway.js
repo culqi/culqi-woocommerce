@@ -37,6 +37,7 @@ function culqiIsValidGatewayUrl(value) {
             return normalized && (host === normalized || host.endsWith('.' + normalized));
         });
     } catch (error) {
+        console.warn('[Culqi] URL de pasarela inválida:', error);
         return false;
     }
 }
@@ -76,7 +77,7 @@ window.culqiEnsureModal = function culqiEnsureModal(iframeSrc) {
     const iframe = document.createElement('iframe');
     iframe.setAttribute('allowtransparency', 'true');
     iframe.style.cssText = 'background:transparent;width:100%;height:100%;border:none;border-radius:8px;';
-    iframe.src = culqiIsValidGatewayUrl(iframeSrc) ? iframeSrc : '#';
+    iframe.src = iframeSrc && iframeSrc !== '#' && culqiIsValidGatewayUrl(iframeSrc) ? iframeSrc : '#';
 
     content.appendChild(iframe);
     modal.appendChild(content);
@@ -261,6 +262,7 @@ window.addEventListener(
                 return;
             }
         } catch (error) {
+            console.warn('[Culqi] No se pudo validar el origen del iframe:', error);
             return;
         }
 
@@ -315,6 +317,7 @@ function culqiValidateRedirectUrl(value) {
         }
         return url.href;
     } catch (error) {
+        console.warn('[Culqi] URL de redirección inválida:', error);
         return null;
     }
 }

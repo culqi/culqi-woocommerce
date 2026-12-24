@@ -39,6 +39,7 @@ jQuery(document).ready(function($) {
         try {
             return new URL(rawOrigin).origin;
         } catch (error) {
+            console.warn('[Culqi Admin] Origen de configuración inválido:', error);
             return null;
         }
     }
@@ -116,7 +117,7 @@ jQuery(document).ready(function($) {
                                 return;
                             }
                         } catch (error) {
-                            // Fall through to reload
+                            console.warn('[Culqi Admin] URL de recarga inválida:', error);
                         }
                     }
                     location.reload();
