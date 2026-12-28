@@ -84,103 +84,112 @@ window.culqiEnsureModal = function culqiEnsureModal(iframeSrc) {
     document.body.appendChild(modal);
 };
 
-jQuery(function ($) {
-    $('form.checkout').on('checkout_place_order', function (e) {
-        const paymentGateway = jQuery('input[name="payment_method"]:checked').val();
+if (typeof window.jQuery === 'function') {
+    window.jQuery(function ($) {
+        $('form.checkout').on('checkout_place_order', function (e) {
+            const paymentGateway = $('input[name="payment_method"]:checked').val();
 
-        if (paymentGateway !== 'culqi') {
-            return true; // dejar que otros gateways funcionen normal
-        }
+            if (paymentGateway !== 'culqi') {
+                return true; // dejar que otros gateways funcionen normal
+            }
 
-        $('.woocommerce-loader').addClass('flex');
-        jQuery('#place_order').attr('disabled', true);
-        e.preventDefault();
+            $('.woocommerce-loader').addClass('flex');
+            $('#place_order').attr('disabled', true);
+            e.preventDefault();
 
-        $.ajax({
-            type:    'POST',
-            url:     wc_checkout_params.checkout_url,
-            data:    $('form.checkout').serialize(),
-            success: function (response) {
-                if (response.result === 'success') {
-                    if (response.show_modal) {
-                        if (!culqiIsValidGatewayUrl(response.redirect)) {
-                            showWooCommerceError('Invalid payment gateway URL.');
-                            $('.woocommerce-loader').fadeOut();
-                            $('.woocommerce-loader').removeClass('flex');
-                            jQuery('#place_order').attr('disabled', false);
-                            return;
-                        }
-                        // Fallback: crear modal dinámicamente si no existe (theme conflict)
-                        culqiEnsureModal('#');
-                        $('#' + CULQI_MODAL_ID + ' iframe').attr('src', response.redirect);
-                        $('#' + CULQI_MODAL_ID).fadeIn();
-                        $('body').addClass('no-scroll');
-                    } else {
-                        const safeRedirect =
-                            culqiValidateRedirectUrl(response.redirect) ||
-                            (culqiIsValidGatewayUrl(response.redirect) ? response.redirect : null);
-                        if (safeRedirect) {
-                            window.location.href = safeRedirect;
+            $.ajax({
+                type:    'POST',
+                url:     wc_checkout_params.checkout_url,
+                data:    $('form.checkout').serialize(),
+                success: function (response) {
+                    if (response.result === 'success') {
+                        if (response.show_modal) {
+                            if (!culqiIsValidGatewayUrl(response.redirect)) {
+                                showWooCommerceError('Invalid payment gateway URL.');
+                                $('.woocommerce-loader').fadeOut();
+                                $('.woocommerce-loader').removeClass('flex');
+                                $('#place_order').attr('disabled', false);
+                                return;
+                            }
+                            // Fallback: crear modal dinámicamente si no existe (theme conflict)
+                            culqiEnsureModal('#');
+                            $('#' + CULQI_MODAL_ID + ' iframe').attr('src', response.redirect);
+                            $('#' + CULQI_MODAL_ID).fadeIn();
+                            $('body').addClass('no-scroll');
                         } else {
-                            showWooCommerceError('Invalid redirect URL.');
+                            const safeRedirect =
+                                culqiValidateRedirectUrl(response.redirect) ||
+                                (culqiIsValidGatewayUrl(response.redirect) ? response.redirect : null);
+                            if (safeRedirect) {
+                                window.location.href = safeRedirect;
+                            } else {
+                                showWooCommerceError('Invalid redirect URL.');
+                            }
                         }
-                    }
-                    jQuery('#place_order').attr('disabled', false);
-                } else {
-                    if (response.messages) {
-                        showWooCommerceError(response.messages);
+                        $('#place_order').attr('disabled', false);
                     } else {
-                        showWooCommerceError('Order creation failed. Please try again.');
+                        if (response.messages) {
+                            showWooCommerceError(response.messages);
+                        } else {
+                            showWooCommerceError('Order creation failed. Please try again.');
+                        }
+                        $('.woocommerce-loader').fadeOut();
+                        $('.woocommerce-loader').removeClass('flex');
+                        $('#place_order').attr('disabled', false);
                     }
+                },
+                error: function (err) {
+                    showWooCommerceError('Error while creating order. Please try again.');
+                    console.log(err);
                     $('.woocommerce-loader').fadeOut();
                     $('.woocommerce-loader').removeClass('flex');
-                    jQuery('#place_order').attr('disabled', false);
-                }
-            },
-            error: function (err) {
-                showWooCommerceError('Error while creating order. Please try again.');
-                console.log(err);
-                $('.woocommerce-loader').fadeOut();
-                $('.woocommerce-loader').removeClass('flex');
-                jQuery('#place_order').attr('disabled', false);
-            },
+                    $('#place_order').attr('disabled', false);
+                },
+            });
+
+            return false;
         });
 
-        return false;
+        // Habilitar botón cuando el checkout clásico termina de cargar
+        $(document.body).on('updated_checkout', function () {
+            const checkoutIsReady = function () {
+                return (
+                    $('#place_order').length &&
+                    $('.woocommerce-checkout').length &&
+                    typeof wc_checkout_params !== 'undefined'
+                );
+            };
+
+            const maxAttempts = 10;
+            let attempts     = 0;
+
+            const checkReadyState = setInterval(function () {
+                attempts++;
+
+                if (checkoutIsReady()) {
+                    clearInterval(checkReadyState);
+                    enableButton();
+                } else if (attempts >= maxAttempts) {
+                    clearInterval(checkReadyState);
+                    console.warn('Checkout elements not fully loaded after attempts');
+                    enableButton();
+                }
+            }, 500);
+        });
     });
-});
-
-// Habilitar botón cuando el checkout clásico termina de cargar
-jQuery(function ($) {
-    $(document.body).on('updated_checkout', function () {
-        const checkoutIsReady = function () {
-            return (
-                $('#place_order').length &&
-                $('.woocommerce-checkout').length &&
-                typeof wc_checkout_params !== 'undefined'
-            );
-        };
-
-        const maxAttempts = 10;
-        let attempts     = 0;
-
-        const checkReadyState = setInterval(function () {
-            attempts++;
-
-            if (checkoutIsReady()) {
-                clearInterval(checkReadyState);
-                enableButton();
-            } else if (attempts >= maxAttempts) {
-                clearInterval(checkReadyState);
-                console.warn('Checkout elements not fully loaded after attempts');
-                $('#place_order').prop('disabled', false);
-            }
-        }, 500);
-    });
-});
+}
 
 function enableButton() {
-    jQuery('#place_order').prop('disabled', false);
+    const placeOrderBtn = document.getElementById('place_order');
+    if (placeOrderBtn) {
+        placeOrderBtn.disabled = false;
+    }
+}
+
+function culqiHideLoaders() {
+    document.querySelectorAll('.woocommerce-loader').forEach(function (loader) {
+        loader.classList.remove('flex');
+    });
 }
 
 function culqiIsBlockCheckout() {
@@ -267,7 +276,7 @@ window.addEventListener(
         }
 
         if (event.data.object === 'appCulqiStoreLoaded') {
-            jQuery('.woocommerce-loader').removeClass('flex');
+            culqiHideLoaders();
         }
 
         if (Object.prototype.hasOwnProperty.call(event.data, 'redirectUrl')) {
@@ -285,9 +294,9 @@ window.addEventListener(
         }
 
         if (event.data.action === 'closeModal') {
-            jQuery(modal).fadeOut();
-            jQuery('body').removeClass('no-scroll');
-            jQuery('.woocommerce-loader').removeClass('flex');
+            modal.style.display = 'none';
+            document.body.classList.remove('no-scroll');
+            culqiHideLoaders();
             if (window.redirectUrl) {
                 customRedirect();
                 return;

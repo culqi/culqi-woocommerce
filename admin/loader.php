@@ -2,7 +2,7 @@
 if (!defined('ABSPATH')) {
     exit;
 }
-add_action('wp_enqueue_scripts', 'culqi_woocommerce_loader_html');
+add_action('wp_footer', 'culqi_woocommerce_loader_html');
 function culqi_woocommerce_loader_html() {
     if (is_checkout()) {
         $image_url = plugin_dir_url(__DIR__) . 'assets/images/culqi_brand.svg';

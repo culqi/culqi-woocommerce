@@ -85,10 +85,7 @@ use Automattic\WooCommerce\Utilities\FeaturesUtil;
 
 add_action('before_woocommerce_init', function () {
     if (class_exists(FeaturesUtil::class)) {
-        FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__);
-    }
-
-    if (class_exists(FeaturesUtil::class)) {
+        FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
         // true = compatible con Cart/Checkout Blocks
         FeaturesUtil::declare_compatibility('cart_checkout_blocks', __FILE__, true);
     }

@@ -25,15 +25,6 @@ class WC_Gateway_Culqi extends WC_Payment_Gateway
         $this->title = $this->get_option('title');
         $this->description = $this->get_description();
         add_action('woocommerce_update_options_payment_gateways_' . $this->id, array($this, 'process_admin_options'));
-        // Add block support
-
-        add_filter('woocommerce_blocks_payment_gateway_support', array($this, 'add_blocks_support'));
-    }
-
-    public function add_blocks_support($gateways)
-    {
-        $gateways[] = $this->id;
-        return $gateways;
     }
 
     public function init_form_fields()
@@ -309,9 +300,18 @@ class WC_Gateway_Culqi extends WC_Payment_Gateway
     {
 		?>
 			<script>
-				jQuery('label[for="payment_method_culqi"]').contents().filter(function() {
-					return this.nodeType === 3;
-				}).first().remove();
+				(function() {
+					var label = document.querySelector('label[for="payment_method_culqi"]');
+					if (!label) {
+						return;
+					}
+					for (var i = 0; i < label.childNodes.length; i++) {
+						if (label.childNodes[i].nodeType === 3) {
+							label.removeChild(label.childNodes[i]);
+							break;
+						}
+					}
+				})();
 			</script>
 			<style>
 				span.custom-checkbox{
