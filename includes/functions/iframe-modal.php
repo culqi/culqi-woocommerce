@@ -39,7 +39,8 @@ function culqi_inject_modal_for_blocks() {
     if ( ! is_checkout() ) {
         return;
     }
-    if ( has_shortcode( get_post()->post_content ?? '', 'woocommerce_checkout' ) ) {
+    $post = get_post();
+    if ( $post && has_shortcode( $post->post_content, 'woocommerce_checkout' ) ) {
         return;
     }
     culqi_custom_order_created_modal();

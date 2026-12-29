@@ -28,6 +28,7 @@ $culqi_config_url = culqi_get_config_url();
     <div class="iframe-container">
         <iframe
             src="<?php echo esc_url($culqi_config_url); ?>"
+            data-allowed-origin="<?php echo esc_attr(CULQI_CONFIG_URL); ?>"
             width="100%">
         </iframe>
     </div>
