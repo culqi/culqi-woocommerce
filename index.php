@@ -3,7 +3,7 @@
 Plugin Name: Culqi
 Plugin URI:https://wordpress.org/plugins/culqi-checkout
 Description: Culqi acepta pagos con tarjetas de débito y crédito, Yape, Cuotéalo BCP y PagoEfectivo (billeteras móviles, agentes y bodegas).
-Version: 4.1.1
+Version: 4.1.2
 Author: Culqi
 Author URI: https://culqi.com/
 Developer: Culqi Team
@@ -11,11 +11,10 @@ Developer URI: https://culqi.com/
 License: GPLv2 or later
 Text Domain: culqi
 Requires at least: 5.0
-Tested up to: 7.0
-Stable tag: 4.1.1
-Requires PHP: 7.4
+Stable tag: 4.1.2
+Requires PHP: 8.0
 WC requires at least: 2.6.11
-WC tested up to: 9.0.0
+WC tested up to: 11.4.1
 */
 
 if (!defined('ABSPATH')) {
@@ -85,10 +84,7 @@ use Automattic\WooCommerce\Utilities\FeaturesUtil;
 
 add_action('before_woocommerce_init', function () {
     if (class_exists(FeaturesUtil::class)) {
-        FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__);
-    }
-
-    if (class_exists(FeaturesUtil::class)) {
+        FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
         // true = compatible con Cart/Checkout Blocks
         FeaturesUtil::declare_compatibility('cart_checkout_blocks', __FILE__, true);
     }

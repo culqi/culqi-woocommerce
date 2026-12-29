@@ -13,16 +13,37 @@ class Culqi_Logger
     private $sensitive_fields = [
         'cardNumber',
         'card_number',
-        'cvv',
         'token',
         'authorization',
         'password',
         'secret',
         'rsa_sk_plugin',
         'rsa_pk_culqi',
-        'pk',
         'private_key',
         'public_key',
+        'email',
+        'phone',
+        'given_name',
+        'family_name',
+        'postal_code',
+        'order_key',
+    ];
+
+    private $exact_sensitive_fields = [
+        'cvv',
+        'pk',
+        'ip',
+        'cip',
+        'line1',
+        'line2',
+    ];
+
+    private $sensitive_url_params = [
+        'token',
+        'key',
+        'authorization',
+        'secret',
+        'password',
     ];
 
     private function __construct()
@@ -168,10 +189,12 @@ class Culqi_Logger
 
         $sanitized = [];
         foreach ($data as $key => $value) {
-            if ($this->is_sensitive_key($key)) {
+            if ($this->is_sensitive_key((string) $key)) {
                 $sanitized[$key] = '***MASKED***';
             } elseif (is_array($value)) {
                 $sanitized[$key] = $this->sanitize($value, $depth + 1);
+            } elseif (is_string($value) && filter_var($value, FILTER_VALIDATE_URL)) {
+                $sanitized[$key] = $this->sanitize_url($value);
             } elseif (is_string($value) && $this->looks_like_sensitive_string($value)) {
                 $sanitized[$key] = $this->mask_string($value);
             } else {
@@ -184,12 +207,49 @@ class Culqi_Logger
     private function is_sensitive_key(string $key): bool
     {
         $lower_key = strtolower($key);
+        if (in_array($lower_key, $this->exact_sensitive_fields, true)) {
+            return true;
+        }
         foreach ($this->sensitive_fields as $field) {
             if (strpos($lower_key, strtolower($field)) !== false) {
                 return true;
             }
         }
         return false;
+    }
+
+    private function sanitize_url(string $url): string
+    {
+        $query = wp_parse_url($url, PHP_URL_QUERY);
+        if (!is_string($query) || $query === '') {
+            return $url;
+        }
+
+        parse_str($query, $params);
+        if (!is_array($params) || empty($params)) {
+            return $url;
+        }
+
+        $changed = false;
+        foreach ($params as $param_key => $param_val) {
+            $lower_param = strtolower((string) $param_key);
+            if (in_array($lower_param, $this->sensitive_url_params, true)) {
+                $params[$param_key] = '***MASKED***';
+                $changed = true;
+            }
+        }
+
+        if (!$changed) {
+            return $url;
+        }
+
+        $base = explode('?', $url, 2)[0];
+        $fragment = wp_parse_url($url, PHP_URL_FRAGMENT);
+        $rebuilt = $base . '?' . http_build_query($params);
+        if (is_string($fragment) && $fragment !== '') {
+            $rebuilt .= '#' . $fragment;
+        }
+        return $rebuilt;
     }
 
     private function looks_like_sensitive_string(string $value): bool
