@@ -73,6 +73,8 @@ function culqi_sync_plugin_status(bool $enabled): string
         return 'error';
     }
 
+    wp_cache_delete('culqi_merchant_config', 'culqi');
+
     return 'updated';
 }
 

@@ -24,16 +24,16 @@ function culqi_save_config()
     $raw_plugin_status = isset($_POST['pluginStatus']) ? sanitize_text_field(wp_unslash($_POST['pluginStatus'])) : '';
     $plugin_status = ($raw_plugin_status === 'true' || $raw_plugin_status === '1');
     $env = isset($_POST['env']) ? sanitize_text_field(wp_unslash($_POST['env'])) : '';
-    $rsa_pk_culqi = isset($_POST['rsa_pk_culqi']) ? trim((string) wp_unslash($_POST['rsa_pk_culqi'])) : null;
-    $rsa_sk_plugin = isset($_POST['rsa_sk_plugin']) ? trim((string) wp_unslash($_POST['rsa_sk_plugin'])) : null;
+    $rsa_pk_culqi = isset($_POST['rsa_pk_culqi']) ? sanitize_textarea_field(wp_unslash($_POST['rsa_pk_culqi'])) : null;
+    $rsa_sk_plugin = isset($_POST['rsa_sk_plugin']) ? sanitize_textarea_field(wp_unslash($_POST['rsa_sk_plugin'])) : null;
 
     $payment_methods = null;
     if (isset($_POST['payment_methods'])) {
-        $raw_pm = wp_unslash($_POST['payment_methods']);
-        if (is_array($raw_pm)) {
-            $payment_methods = wp_json_encode(array_map('sanitize_text_field', $raw_pm));
+        $sanitized_pm = map_deep(wp_unslash($_POST['payment_methods']), 'sanitize_text_field');
+        if (is_array($sanitized_pm)) {
+            $payment_methods = wp_json_encode($sanitized_pm);
         } else {
-            $payment_methods = sanitize_text_field((string) $raw_pm);
+            $payment_methods = (string) $sanitized_pm;
         }
     }
 
@@ -85,14 +85,14 @@ function culqi_save_config()
         'created_at' => current_time('mysql'),
     ];
 
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $wpdb->query('START TRANSACTION');
 
-    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $deleted = $wpdb->query("DELETE FROM {$wpdb->prefix}culqi_merchant_data");
 
     if ($deleted === false) {
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query('ROLLBACK');
         $logger->error('Config', 'Failed to delete previous config record', [
             'env' => $env,
@@ -102,6 +102,7 @@ function culqi_save_config()
         wp_send_json_error(['message' => 'Failed to save config.'], 500);
     }
 
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
     $inserted = $wpdb->insert(
         $table_name,
         $data,
@@ -109,7 +110,7 @@ function culqi_save_config()
     );
 
     if ($inserted === false) {
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query('ROLLBACK');
         $logger->error('Config', 'Failed to insert config record', [
             'env' => $env,
@@ -119,7 +120,7 @@ function culqi_save_config()
         wp_send_json_error(['message' => 'Failed to save config.'], 500);
     }
 
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $committed = $wpdb->query('COMMIT');
 
     if ($committed === false) {
@@ -130,6 +131,8 @@ function culqi_save_config()
         ]);
         wp_send_json_error(['message' => 'Failed to save config.'], 500);
     }
+
+    wp_cache_delete('culqi_merchant_config', 'culqi');
 
     $logger->info('Config', 'Config record saved', [
         'env' => $env,

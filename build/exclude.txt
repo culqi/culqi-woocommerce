@@ -9,5 +9,3 @@ mise.toml
 .gitignore
 constants-dev.php
 readme.es.txt
-composer.json
-composer.lock

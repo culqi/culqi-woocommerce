@@ -28,4 +28,6 @@ function culqi_delete_table() {
 
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}culqi_merchant_data");
+
+    wp_cache_delete('culqi_merchant_config', 'culqi');
 }
